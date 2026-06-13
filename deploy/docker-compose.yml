@@ -1,0 +1,66 @@
+# A one-command observability stack:
+#
+#   docker compose -f deploy/docker-compose.yml up --build
+#
+# Then:
+#   dig @127.0.0.1 -p 15353 example.com
+#   open http://localhost:3000   (Grafana, anonymous admin)
+#   open http://localhost:9080   (Prometheus)
+#
+# The resolver runs in forward mode here so it works even on networks that block
+# outbound DNS to the root servers (CI, corporate Wi-Fi). Switch the command to
+# `-mode recursive` to walk the roots yourself.
+services:
+  resolver:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    command:
+      - "-dns=:53"
+      - "-metrics=:9153"
+      - "-mode=forward"
+      - "-forwarders=1.1.1.1:53,8.8.8.8:53"
+      - "-log-format=json"
+      - "-trace=otlp"
+      - "-trace-endpoint=otel-collector:4318"
+    ports:
+      - "15353:53/udp"  # query with: dig @127.0.0.1 -p 15353 example.com
+      - "15353:53/tcp"  # (host 5353 is taken by macOS mDNSResponder/Bonjour)
+      - "9153:9153"     # /metrics and /healthz
+    depends_on:
+      - otel-collector
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9080:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  # Receives OTLP traces from the resolver and logs them. Swap the exporter for
+  # Jaeger or Tempo to get a trace UI.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel-collector.yaml"]
+    volumes:
+      - ./otel-collector.yaml:/etc/otel-collector.yaml:ro
+    ports:
+      - "4318:4318" # OTLP HTTP
+    restart: unless-stopped

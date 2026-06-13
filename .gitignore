@@ -1,0 +1,15 @@
+# Binaries and build output
+/bin/
+resolver
+*.exe
+
+# Test / coverage artifacts
+coverage.out
+*.test
+*.out
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp

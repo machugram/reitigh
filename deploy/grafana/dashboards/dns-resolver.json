@@ -1,0 +1,112 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "title": "DNS Resolver",
+  "uid": "dns-resolver",
+  "tags": ["dns", "networking", "observability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": { "from": "now-15m", "to": "now" },
+  "refresh": "5s",
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Query rate",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "qps", "decimals": 1 } },
+      "targets": [
+        { "expr": "sum(rate(dns_resolver_queries_total[1m]))", "legendFormat": "qps" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Cache hit ratio",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "min": 0, "max": 1, "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "yellow", "value": 0.5 },
+            { "color": "green", "value": 0.8 }
+          ] }
+        }
+      },
+      "targets": [ { "expr": "dns_cache_hit_ratio", "legendFormat": "hit ratio" } ]
+    },
+    {
+      "type": "stat",
+      "title": "In-flight queries",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [ { "expr": "dns_resolver_inflight_queries", "legendFormat": "in-flight" } ]
+    },
+    {
+      "type": "stat",
+      "title": "Cache entries",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "short" } },
+      "targets": [ { "expr": "dns_cache_entries", "legendFormat": "entries" } ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Queries by type",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "fieldConfig": { "defaults": { "unit": "qps", "custom": { "fillOpacity": 20, "stacking": { "mode": "normal" } } } },
+      "targets": [
+        { "expr": "sum by (qtype) (rate(dns_resolver_queries_total[1m]))", "legendFormat": "{{qtype}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Responses by rcode",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "fieldConfig": { "defaults": { "unit": "qps", "custom": { "fillOpacity": 20, "stacking": { "mode": "normal" } } } },
+      "targets": [
+        { "expr": "sum by (rcode) (rate(dns_resolver_responses_total[1m]))", "legendFormat": "{{rcode}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Resolve latency (by source)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le, source) (rate(dns_resolver_resolve_duration_seconds_bucket[5m])))", "legendFormat": "p50 {{source}}" },
+        { "expr": "histogram_quantile(0.95, sum by (le, source) (rate(dns_resolver_resolve_duration_seconds_bucket[5m])))", "legendFormat": "p95 {{source}}" },
+        { "expr": "histogram_quantile(0.99, sum by (le, source) (rate(dns_resolver_resolve_duration_seconds_bucket[5m])))", "legendFormat": "p99 {{source}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Cache lookups (hit vs miss)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "fieldConfig": { "defaults": { "unit": "ops", "custom": { "fillOpacity": 20, "stacking": { "mode": "normal" } } } },
+      "targets": [
+        { "expr": "sum by (result) (rate(dns_cache_lookups_total[1m]))", "legendFormat": "{{result}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Upstream RTT (p50/p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 21 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(dns_upstream_rtt_seconds_bucket[5m])))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(dns_upstream_rtt_seconds_bucket[5m])))", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Upstream exchanges by outcome",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 21 },
+      "fieldConfig": { "defaults": { "unit": "ops", "custom": { "fillOpacity": 20, "stacking": { "mode": "normal" } } } },
+      "targets": [
+        { "expr": "sum by (outcome) (rate(dns_upstream_queries_total[1m]))", "legendFormat": "{{outcome}}" }
+      ]
+    }
+  ]
+}
